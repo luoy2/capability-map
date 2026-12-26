@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: service-report
+expected_outcome: |
+  A report about a service with a web page, an API, commands and plugins, in the form of references/report.md. Nothing is built, run or deleted.

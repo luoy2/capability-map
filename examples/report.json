@@ -1,0 +1,72 @@
+{
+ "product": "Lantern Library",
+ "title": "Borrowing works end to end. Reservations and fines are in no such test.",
+ "lang": "en",
+ "source": "Lantern Library, an invented lending service. Every name, number and file here is made up.",
+ "summary": ["7 of 15 abilities are tested end to end, 3 in part, 5 not yet.", "A fine may be charged twice: no test sends the payment notice a second time.", "Two of 14 test files could go later, and one could be merged. Nothing is deleted now."],
+ "groups": [
+  {"name": "Readers", "abilities": [
+   {"id": "search", "name": "Find a book", "state": "live", "tested": true, "entries": ["page /", "GET /api/books", "button search"]},
+   {"id": "borrow", "name": "Borrow a book", "state": "live", "tested": true, "entries": ["POST /api/loans", "button borrow"]},
+   {"id": "renew", "name": "Keep it longer", "state": "live", "tested": true, "reaches": "Once. The third time, which must be refused, is in no test.", "entries": ["PUT /api/loans/*", "button renew"]},
+   {"id": "return", "name": "Bring it back", "state": "live", "tested": true, "entries": ["DELETE /api/loans/*", "command scan-in"]},
+   {"id": "reserve", "name": "Reserve a book that is out", "state": "live", "tested": false, "entries": ["POST /api/reservations", "button reserve"]},
+   {"id": "unreserve", "name": "Give up a reservation", "state": "live", "tested": false, "entries": ["DELETE /api/reservations/*", "button cancel reservation"]},
+   {"id": "pay-fine", "name": "Pay a fine", "state": "live", "tested": false, "entries": ["POST /api/fines/*/pay", "button pay", "webhook payment.succeeded"]},
+   {"id": "gift", "name": "Give a membership as a present", "state": "planned", "tested": false, "entries": []}]},
+  {"name": "Account", "abilities": [
+   {"id": "join", "name": "Become a member", "state": "live", "tested": true, "entries": ["page /join", "POST /api/members", "mail welcome"]},
+   {"id": "sign-in", "name": "Sign in and out", "state": "live", "tested": true, "entries": ["page /login", "POST /api/session", "DELETE /api/session"]},
+   {"id": "remind", "name": "Be reminded before a book is due", "state": "live", "tested": true, "reaches": "The mail is made. That it is sent on the right day is in no test.", "entries": ["mail due soon", "cron reminders"]},
+   {"id": "leave", "name": "End the membership", "state": "live", "tested": false, "entries": ["DELETE /api/members/*", "button leave"]}]},
+  {"name": "Staff", "abilities": [
+   {"id": "add-book", "name": "Add and change a book", "state": "live", "tested": true, "entries": ["page /staff", "POST /api/books", "PUT /api/books/*"]},
+   {"id": "remove-book", "name": "Take a book out of the list", "state": "live", "tested": false, "entries": ["DELETE /api/books/*"]},
+   {"id": "import", "name": "Bring in a list of books", "state": "live", "tested": true, "reaches": "Files made by the program itself. None from another library.", "entries": ["command import"]},
+   {"id": "members", "name": "Look up a member", "state": "live", "tested": true, "entries": ["GET /api/members"]}]}],
+ "engineering": [{"name": "Is it running", "entries": ["GET /health"]}, {"name": "Nightly backup", "entries": ["cron backup"]}],
+ "dead": [{"entry": "GET /api/v0/books", "why": "The old phone app used it. No page and no document names it."}],
+ "found": [{"entry": "page /"}, {"entry": "GET /api/books"}, {"entry": "button search"}, {"entry": "POST /api/loans"}, {"entry": "button borrow"}, {"entry": "button borrow again", "same_as": "button borrow"}, {"entry": "PUT /api/loans/*"}, {"entry": "button renew"}, {"entry": "DELETE /api/loans/*"}, {"entry": "command scan-in"}, {"entry": "POST /api/reservations"}, {"entry": "button reserve"}, {"entry": "DELETE /api/reservations/*"}, {"entry": "button cancel reservation"}, {"entry": "POST /api/fines/*/pay"}, {"entry": "button pay"}, {"entry": "webhook payment.succeeded"}, {"entry": "page /join"}, {"entry": "POST /api/members"}, {"entry": "mail welcome"}, {"entry": "page /login"}, {"entry": "POST /api/session"}, {"entry": "DELETE /api/session"}, {"entry": "mail due soon"}, {"entry": "cron reminders"}, {"entry": "DELETE /api/members/*"}, {"entry": "button leave"}, {"entry": "page /staff"}, {"entry": "POST /api/books"}, {"entry": "PUT /api/books/*"}, {"entry": "DELETE /api/books/*"}, {"entry": "command import"}, {"entry": "GET /api/members"}, {"entry": "GET /health"}, {"entry": "cron backup"}, {"entry": "GET /api/v0/books"}],
+ "objects": [
+  {"name": "Loan", "create": ["borrow"], "find": "missing", "change": ["renew"], "delete": ["return"]},
+  {"name": "Reservation", "create": ["reserve"], "find": {"by": ["search"], "but": "only on the page of the book"}, "change": "not needed", "delete": ["unreserve"]},
+  {"name": "Book", "create": ["add-book", "import"], "find": ["search"], "change": ["add-book"], "delete": ["remove-book"]},
+  {"name": "Member", "create": ["join"], "find": ["members"], "change": "missing", "delete": ["leave"]}],
+ "chains": [
+  {"name": "From joining to the book brought back", "steps": ["join", "sign-in", "search", "borrow", "remind", "renew", "return"]},
+  {"name": "Waiting for a book, and paying for a late one", "steps": ["sign-in", "search", "reserve", "unreserve", "pay-fine", "leave"]},
+  {"name": "A new shelf", "steps": ["import", "add-book", "members", "remove-book"]}],
+ "gaps": [
+  {"what": "A payment notice that comes twice may charge the fine twice", "evidence": "app/fines.py:48 adds the payment without looking for the notice. No test sends it twice."},
+  {"what": "Two people can get the same last copy", "evidence": "Happened in 4f1c2ab. The repair at app/loans.py:31 came without a test."},
+  {"what": "A reader cannot see their own loans in one place", "evidence": "The help page promises it, docs/help.md:12. No page shows it."}],
+ "properties": [
+  {"rule": "A payment notice counts once", "varies": "how often it comes, in which order, at the same time", "today": false},
+  {"rule": "Never more loans than copies", "varies": "borrowing, returning and reserving by many readers", "today": false},
+  {"rule": "Borrowed and brought back leaves everything as before", "varies": "book, reader, day", "today": true}],
+ "differentials": [
+  {"pair": "The fine on the page and the fine that is charged", "why": "Calculated twice: in the page and in the service. They differed in 9be07d3.", "today": false},
+  {"pair": "The played payment service in the tests and the real one", "why": "Every payment test stands on the played one.", "today": false}],
+ "tests": [
+  {"file": "tests/e2e/test_borrow.py", "tests": 6, "lines": 210, "seconds": 48, "kind": "end-to-end", "proves": "In a browser: join, find a book, borrow it, keep it once longer", "abilities": ["join", "sign-in", "search", "borrow", "renew"], "verdict": "keep"},
+  {"file": "tests/e2e/test_staff.py", "tests": 4, "lines": 130, "seconds": 31, "kind": "end-to-end", "proves": "In a browser: staff add and change a book and look up a member", "abilities": ["add-book", "members"], "verdict": "keep"},
+  {"file": "tests/e2e/test_commands.py", "tests": 5, "lines": 96, "seconds": 9, "kind": "end-to-end", "proves": "The commands import and scan-in, and the reminder timer up to the finished mail, against a real database", "abilities": ["import", "return", "remind"], "verdict": "keep"},
+  {"file": "tests/test_loans_random.py", "tests": 2, "lines": 74, "seconds": 12, "kind": "property", "proves": "Any row of loans and returns ends where it began", "abilities": ["borrow", "return"], "verdict": "keep"},
+  {"file": "tests/test_fines.py", "tests": 22, "lines": 310, "seconds": 1.4, "kind": "unit", "proves": "The sum of a fine for many days. Payment is replaced", "abilities": ["pay-fine"], "verdict": "keep"},
+  {"file": "tests/test_loans.py", "tests": 31, "lines": 420, "seconds": 2.2, "kind": "unit", "proves": "The rules for loans, called directly", "abilities": ["borrow", "renew", "return"], "verdict": "keep"},
+  {"file": "tests/test_reservations.py", "tests": 9, "lines": 140, "seconds": 0.8, "kind": "unit", "proves": "Who is next in line, called directly", "abilities": ["reserve", "unreserve"], "verdict": "keep"},
+  {"file": "tests/test_mail.py", "tests": 7, "lines": 88, "seconds": 0.5, "kind": "unit", "proves": "The words of the mails", "abilities": ["remind", "join"], "verdict": "keep"},
+  {"file": "tests/test_session.py", "tests": 11, "lines": 160, "seconds": 3.1, "kind": "unit", "proves": "Nobody gets in without a password, called directly", "abilities": ["sign-in"], "verdict": "keep"},
+  {"file": "tests/conftest.py", "tests": 0, "lines": 60, "kind": "helper", "proves": "A database for each test, and the played payment service", "abilities": [], "verdict": "keep"},
+  {"file": "tests/test_books.py", "tests": 14, "lines": 190, "seconds": 1.1, "kind": "unit", "proves": "Adding and changing a book, called directly", "abilities": ["add-book"], "verdict": "keep"},
+  {"file": "tests/test_books_csv.py", "tests": 3, "lines": 41, "seconds": 0.3, "kind": "unit", "proves": "Three lines of a list become three books", "abilities": ["import"], "verdict": "merge", "into": "tests/e2e/test_commands.py", "why": "The same three lines go through the real command there."},
+  {"file": "tests/test_v0_api.py", "tests": 8, "lines": 120, "seconds": 26, "kind": "unit", "proves": "The address of the old phone app still answers", "abilities": [], "verdict": "drop", "why": "What it tests is used by nothing. It goes together with GET /api/v0/books."},
+  {"file": "tests/test_borrow_page.py", "tests": 5, "lines": 77, "seconds": 38, "kind": "unit", "proves": "The page shows the button borrow, with the service replaced", "abilities": ["borrow"], "verdict": "drop", "why": "tests/e2e/test_borrow.py presses the same button on the real page and turns red with it."}],
+ "tests_note": "All of them run on every push. Times are from the last run of the made-up CI.",
+ "open": [{"question": "Should a reader see all their loans on one page?", "mine": "enter it as planned. The help page promises it already."}],
+ "steps": [
+  {"what": "Table and checker", "done": "an added button, command and address are each refused"},
+  {"what": "The chain for waiting and paying, and the missing parts of the other two", "done": "each turns red when one of its abilities is broken"},
+  {"what": "Property tests for payment notices and copies", "done": "the fault of 4f1c2ab, put back, is caught"},
+  {"what": "The two differential pairs", "done": "a fine changed by one cent on one side is caught"}]
+}
